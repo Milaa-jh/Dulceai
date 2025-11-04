@@ -66,21 +66,21 @@ async function checkAISystemStatus() {
         aiStatus = status;
         console.log('📊 Estado del sistema de IA:', status);
         
-        if (status.ai_available && status.initialized) {
+        // Solo permitir chat si la IA está disponible Y inicializada
+        if (status.ai_available && status.initialized && status.dependencies_available) {
             console.log('✅ Sistema de IA completamente operativo');
             updateChatbotStatus('active');
-        } else if (status.ai_available && !status.initialized) {
-            console.log('⚠️ Sistema de IA disponible pero no inicializado');
-            console.log('📝 Usando respuestas predefinidas');
-            updateChatbotStatus('unavailable');
+            enableChat();
         } else {
-            console.log('❌ Sistema de IA no disponible');
+            console.log('❌ Sistema de IA no disponible o no inicializado');
             updateChatbotStatus('unavailable');
+            disableChat('Sistema de IA no disponible. El chatbot está deshabilitado.');
         }
         
     } catch (error) {
         console.error('❌ Error verificando estado de IA:', error);
         updateChatbotStatus('connection_error', error.message);
+        disableChat('No se pudo verificar el estado del sistema de IA.');
     }
 }
 
@@ -180,12 +180,57 @@ function toggleChat() {
     }
 }
 
+// Función para habilitar el chat
+function enableChat() {
+    const userInput = document.getElementById('user-input');
+    const sendBtn = document.getElementById('send-btn');
+    
+    if (userInput) {
+        userInput.disabled = false;
+        userInput.placeholder = 'Escribe tu mensaje...';
+        userInput.style.opacity = '1';
+        userInput.style.cursor = 'text';
+    }
+    
+    if (sendBtn) {
+        sendBtn.disabled = false;
+        sendBtn.style.opacity = '1';
+        sendBtn.style.cursor = 'pointer';
+    }
+}
+
+// Función para deshabilitar el chat
+function disableChat(reason = 'Sistema de IA no disponible') {
+    const userInput = document.getElementById('user-input');
+    const sendBtn = document.getElementById('send-btn');
+    
+    if (userInput) {
+        userInput.disabled = true;
+        userInput.placeholder = reason;
+        userInput.value = '';
+        userInput.style.opacity = '0.5';
+        userInput.style.cursor = 'not-allowed';
+    }
+    
+    if (sendBtn) {
+        sendBtn.disabled = true;
+        sendBtn.style.opacity = '0.5';
+        sendBtn.style.cursor = 'not-allowed';
+    }
+}
+
 // Función para enviar mensaje
 async function sendMessage() {
     const userInput = document.getElementById('user-input');
     const message = userInput.value.trim();
     
     if (!message) return;
+    
+    // Verificar que la IA esté disponible antes de enviar
+    if (!aiStatus || !aiStatus.initialized || !aiStatus.dependencies_available) {
+        addMessage('El sistema de IA no está disponible. El chatbot está deshabilitado.', 'bot');
+        return;
+    }
 
     // Agregar mensaje del usuario
     addMessage(message, 'user');
@@ -213,7 +258,15 @@ async function sendMessage() {
         });
         
         if (!response.ok) {
-            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            const errorData = await response.json().catch(() => ({ detail: response.statusText }));
+            
+            // Si es 503, la IA no está disponible - deshabilitar chat
+            if (response.status === 503) {
+                disableChat('Sistema de IA no disponible');
+                throw new Error(`503: ${errorData.detail || 'Sistema de IA no disponible'}`);
+            }
+            
+            throw new Error(`HTTP ${response.status}: ${errorData.detail || response.statusText}`);
         }
         
         const data = await response.json();
@@ -236,7 +289,10 @@ async function sendMessage() {
         let errorMessage = 'Lo siento, hubo un error procesando tu mensaje.';
         
         if (error.message.includes('503')) {
-            errorMessage = 'Sistema de IA temporalmente no disponible. Intenta más tarde.';
+            errorMessage = 'Sistema de IA no disponible. El chatbot está deshabilitado.';
+            disableChat('Sistema de IA no disponible');
+            // Re-verificar estado después de un momento
+            setTimeout(checkAISystemStatus, 5000);
         } else if (error.message.includes('500')) {
             errorMessage = 'Error interno del servidor. Verifica la consola para más detalles.';
         } else if (error.message.includes('Failed to fetch')) {
@@ -295,14 +351,19 @@ function addMessage(content, sender) {
 
 // Función para agregar mensaje de bienvenida
 function addWelcomeMessage() {
-    const welcomeMessages = [
-        "¡Hola! Soy tu asistente virtual de DulceAI. ¿En qué puedo ayudarte hoy?",
-        "¡Bienvenido a DulceAI! Estoy aquí para ayudarte con cualquier consulta sobre nuestros productos.",
-        "Hola 👋 Soy el asistente de DulceAI. ¿Te gustaría conocer nuestros deliciosos pasteles?"
-    ];
-    
-    const randomMessage = welcomeMessages[Math.floor(Math.random() * welcomeMessages.length)];
-    addMessage(randomMessage, 'bot');
+    // Solo mostrar mensaje de bienvenida si la IA está disponible
+    if (aiStatus && aiStatus.initialized && aiStatus.dependencies_available) {
+        const welcomeMessages = [
+            "¡Hola! Soy tu asistente virtual de DulceAI. ¿En qué puedo ayudarte hoy?",
+            "¡Bienvenido a DulceAI! Estoy aquí para ayudarte con cualquier consulta sobre nuestros productos.",
+            "Hola 👋 Soy el asistente de DulceAI. ¿Te gustaría conocer nuestros deliciosos pasteles?"
+        ];
+        
+        const randomMessage = welcomeMessages[Math.floor(Math.random() * welcomeMessages.length)];
+        addMessage(randomMessage, 'bot');
+    } else {
+        addMessage('Sistema de IA no disponible. El chatbot está deshabilitado.', 'bot');
+    }
 }
 
 // Función para generar respuesta del bot (placeholder para IA)

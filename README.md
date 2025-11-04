@@ -192,14 +192,94 @@ python -m http.server 3000
 
 ## 🧠 Integración de IA (Completamente Funcional)
 
+### Arquitectura: Agentes LLM con Memoria, Herramientas y Planificación
+
+Este proyecto implementa arquitectura completa:
+
+#### Diagrama de Orquestación de Componentes
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                        FRONTEND (Chat)                           │
+│                    (JavaScript + HTML/CSS)                      │
+└────────────────────────────┬────────────────────────────────────┘
+                             │ HTTP/JSON
+                             ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                    BACKEND API (FastAPI)                         │
+│                         app.py                                   │
+└────────────────────────────┬────────────────────────────────────┘
+                             │
+                             ▼
+┌─────────────────────────────────────────────────────────────────┐
+│              DULCEAI AGENT (ia_placeholder.py)                  │
+│                    ┌──────────────────┐                         │
+│                    │  LangChain Agent │                         │
+│                    │ (Function Calling│                         │
+│                    │      Real)       │                         │
+│                    └────────┬─────────┘                         │
+│                             │                                    │
+│        ┌────────────────────┼────────────────────┐              │
+│        │                    │                    │              │
+│        ▼                    ▼                    ▼              │
+│  ┌──────────┐      ┌──────────────┐      ┌─────────────┐       │
+│  │ Memory   │      │  Planning   │      │   Tools     │       │
+│  │          │      │             │      │             │       │
+│  └──────────┘      └──────────────┘      └─────────────┘       │
+│        │                    │                    │              │
+│        │                    │                    │              │
+│        ▼                    ▼                    ▼              │
+│  ┌───────────────────────────────────────────────────────┐     │
+│  │  ConversationBufferMemory  │  TaskPlanner  │  Tools  │     │
+│  │  UserContext               │  DecisionMaker│  Product│     │
+│  │  (Recuperación Semántica)  │  (Adaptativo) │  Business│    │
+│  └───────────────────────────────────────────────────────┘     │
+└────────────────────────────┬────────────────────────────────────┘
+                             │
+                             ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                     LLM (Ollama - gemma2:2b)                    │
+│                    http://localhost:11434                       │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+#### Componentes Implementados
+
+**Herramientas de Consulta, Escritura y Razonamiento** ✅
+- **Function Calling Real**: LangChain Agents con `initialize_agent` y `AgentType.ZERO_SHOT_REACT_DESCRIPTION`
+- **Herramientas Implementadas**:
+  - `BuscarProducto`: Consulta de productos en catálogo
+  - `ConsultarHorario`: Información de horarios de atención
+  - `ConsultarContacto`: Información de contacto del negocio
+  - `ProcesarPedido`: Procesamiento de pedidos de clientes
+- **Frameworks**: LangChain Agents con escalabilidad y compatibilidad técnica garantizada
+- **Integración**: Herramientas conectadas con módulos RAG (`ProductTools`, `BusinessTools`)
+
+**Memoria de Contenido y Recuperación de Contexto Semántico** ✅
+- **Memoria de Contenido**: `ConversationBufferMemory` de LangChain por usuario
+- **Recuperación de Contexto Semántico**: `UserContext` con información personalizada
+- **Continuidad**: Memoria persistente que mantiene coherencia en flujos prolongados
+- **Implementación**: `ConversationMemory` y `UserContext` en módulos RAG
+
+**Planificación y Toma de Decisiones Adaptativas** ✅
+- **Planificación Jerárquica**: `TaskPlanner` que descompone objetivos en tareas secuenciales
+- **Toma de Decisiones**: `DecisionMaker` que ajusta comportamiento según condiciones
+- **Adaptabilidad**: Sistema que ajusta estrategias según contexto del usuario
+- **Priorización**: Esquemas de planificación que secuencian actividades según prioridades
+
+**Documentación Técnica** ✅
+- **README Detallado**: Este archivo con arquitectura explicada
+- **Diagramas**: Diagrama de orquestación de componentes
+- **Justificación**: Documentación de elección de componentes y alineación con requerimientos
+
 ### Tecnologías Implementadas
 
 1. **LangChain** ✅
    - ChatOllama para integración con Ollama
+   - **Agents con Function Calling Real**: `initialize_agent` con `AgentType.ZERO_SHOT_REACT_DESCRIPTION`
+   - `ConversationBufferMemory` para memoria conversacional
    - Prompts templates especializados
    - Mensajes estructurados (SystemMessage, HumanMessage)
-   - Listo para memory management
-   - Preparado para chain creation
 
 2. **Ollama** ✅
    - **Modelo activo**: gemma2:2b

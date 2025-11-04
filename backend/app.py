@@ -204,8 +204,10 @@ async def get_products_by_category(category: str):
 @app.post("/api/chat", response_model=ChatResponse)
 async def chat_with_ai(message: ChatMessage):
     """
-    Endpoint para chat con IA usando RAG completo según RA1
+    Endpoint para chat con IA usando RAG completo
     Integra: LangChain + Ollama + ChromaDB + LangSmith
+    
+    IMPORTANTE: Devuelve 503 si la IA no está disponible o no está inicializada
     """
     try:
         if not AI_AVAILABLE:
@@ -214,8 +216,24 @@ async def chat_with_ai(message: ChatMessage):
                 detail="Sistema de IA no disponible. Verifique las dependencias."
             )
         
+        # Verificar estado de la IA antes de procesar
+        ai_status = get_ai_status()
+        if not ai_status.get("initialized", False):
+            raise HTTPException(
+                status_code=503,
+                detail="Sistema de IA no está inicializado. El chatbot no está disponible."
+            )
+        
         # Procesar mensaje con RAG completo
-        response_text = process_chat_message(message.message, message.user_id)
+        try:
+            response_text = process_chat_message(message.message, message.user_id)
+        except RuntimeError as e:
+            # Si la IA no está disponible, devolver 503
+            logger.error(f"❌ IA no disponible: {str(e)}")
+            raise HTTPException(
+                status_code=503,
+                detail=f"Sistema de IA no disponible: {str(e)}"
+            )
         
         # Verificar si hay errores en la respuesta
         if response_text.startswith("❌ Error del sistema:"):
@@ -247,7 +265,7 @@ async def chat_with_ai(message: ChatMessage):
         raise
     except Exception as e:
         logger.error(f"❌ Error procesando mensaje de chat: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Error interno: {str(e)}")
+        raise HTTPException(status_code=503, detail=f"Sistema de IA no disponible: {str(e)}")
 
 @app.get("/api/ai/status")
 async def get_ai_system_status():
@@ -388,11 +406,11 @@ if __name__ == "__main__":
         
         if ai_success:
             logger.info("✅ Sistema de IA inicializado correctamente")
-            logger.info("📋 Tecnologías RA1 activas:")
-            logger.info("   - IL1.1: LangChain + Ollama (gemma2:2b)")
-            logger.info("   - IL1.2: Prompt Engineering avanzado")
-            logger.info("   - IL1.3: RAG con ChromaDB")
-            logger.info("   - IL1.4: Evaluación con LangSmith")
+            logger.info("📋 Tecnologías activas:")
+            logger.info("   - LangChain + Ollama (gemma2:2b)")
+            logger.info("   - Prompt Engineering avanzado")
+            logger.info("   - RAG con ChromaDB")
+            logger.info("   - Evaluación con LangSmith")
         else:
             logger.error("❌ Error inicializando sistema de IA")
             logger.error("⚠️ El chatbot funcionará en modo limitado")
